@@ -24,3 +24,7 @@ app/src/main/assets/tts/tts.json
 
 # 测试依赖（只在本地跑 npm test，不进 APK）
 node_modules/
+
+# 本地工作区：打包产物、参考资料与开发存档（不进仓库）
+artifacts/
+notes/

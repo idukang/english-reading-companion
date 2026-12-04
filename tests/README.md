@@ -15,6 +15,7 @@
 | `placement.test.js` | v1.7.0 🎯 CEFR 定级与任务卡：6 题计分与 A1–B2 阈值、结果参数与提示词、6 题完整流程、应用后加词/闯关/对话三处联动、建议语速、任务卡按等级过滤 / 换一张 / 关掉 / 档案记忆 |
 | `recall.test.js` | v1.7.0 🧠 主动回忆与错因分诊：三档自评、只看英文 / 只听读音、三类错因分类与相似度、薄弱点写进记忆本并挂到生词、想起来了清标记、选词填空错因归义项 |
 | `repair.test.js` | v1.7.0 卡壳修复：提示词规则、`um`/`I don't know`/省略号/乱拼识别、长句拆两个短句块、离线兜底、System Prompt 注入（含定级后的难度指令）、离线情景与读文答疑的拆句带读 |
+| `stepsync.test.js` | v1.8.0 🔎 分步精读与语音联动高亮：分块不丢词并限制 7 词、空句与纯符号兜底、九类成分标签、音节与语速估算、真实音频时长铺满时间轴且词尾不越界、长词分更多时间、`at()` 边界；阅读页打开面板、整句朗读、原生回报时长后逐词点亮、点块重读、点词发音、切句与圆点、中文开关、逐块读、整篇连读、关面板停声与返回键 |
 
 ## 怎么跑
 
@@ -26,7 +27,7 @@ npm test
 或者已经有 jsdom 的环境：
 
 ```bash
-NODE_PATH=/path/to/node_modules node --test tests/app.test.js tests/pattern.test.js tests/cefr.test.js tests/quiz.test.js tests/memory.test.js tests/updater.test.js tests/ladder.test.js tests/placement.test.js tests/recall.test.js tests/repair.test.js
+NODE_PATH=/path/to/node_modules node --test tests/app.test.js tests/pattern.test.js tests/cefr.test.js tests/quiz.test.js tests/memory.test.js tests/updater.test.js tests/ladder.test.js tests/placement.test.js tests/recall.test.js tests/repair.test.js tests/stepsync.test.js
 ```
 
 ## 边界

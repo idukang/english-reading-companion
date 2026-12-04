@@ -220,7 +220,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener, SherpaEngine.Liste
                         SherpaEngine.noteTtsStart(currentSegmentText())
                         if (!ttsStartSent) {
                             ttsStartSent = true
-                            emit("window.Native && window.Native.onSpeakStart && window.Native.onSpeakStart(${jsStr(job)})")
+                            emit("window.Native && window.Native.onSpeakStart && window.Native.onSpeakStart(${jsStr(job)}, -1)")
                         }
                     }
                 }
@@ -398,13 +398,14 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener, SherpaEngine.Liste
         NeuralTtsEngine.speak(
             text = text,
             rate = ttsRate,
-            onStart = {
+            onStart = { durMs ->
                 main.post {
                     if (ttsJobId != job || ttsSegIndex != idx) return@post
                     SherpaEngine.noteTtsStart(text)
                     if (!ttsStartSent) {
                         ttsStartSent = true
-                        emit("window.Native && window.Native.onSpeakStart && window.Native.onSpeakStart(${jsStr(job)})")
+                        // 把这段音频的真实时长一并交给网页：分步精读靠它把逐词高亮对齐到声音
+                        emit("window.Native && window.Native.onSpeakStart && window.Native.onSpeakStart(${jsStr(job)}, $durMs)")
                     }
                 }
             },

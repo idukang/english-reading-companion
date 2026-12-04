@@ -6,7 +6,7 @@ English Reading Companion
 
 书库、词库、情景对话全部打包在安装包里，不需要注册、不需要账号、不需要 Google 服务，也不联网就能读、能点读、能查词、能跟读、能对话。
 
-- 📦 安装包：到 [Releases](https://github.com/idukang/english-reading-companion/releases) 下载 `EnglishReadingCompanion-v1.7.0.apk`
+- 📦 安装包：到 [Releases](https://github.com/idukang/english-reading-companion/releases) 下载 `EnglishReadingCompanion-v1.8.0.apk`
 - 🛠 由 GitHub Actions 自动编译（Gradle + Android SDK 34），每次推送到 `main` 都会重新出包
 - 📱 适用：Android 7.0（API 24）及以上，华为 / 小米 / OPPO / vivo / 荣耀 / 三星等均可安装
 
@@ -47,6 +47,7 @@ English Reading Companion
 - 语速 0.6x / 0.75x / 0.9x / 1.0x / 1.2x / 1.4x 六档
 - 口音：美音 `en-US` / 英音 `en-GB`
 - **单句循环**：一句话反复听，跟读到顺为止
+- **🔎 分步精读（v1.8.0）**：一句话拆成几块，每块标出「谁 / 做什么 / 什么时候 / 在哪里」；朗读时逐词高亮，点哪块读哪块，还能逐块读与整篇连读（见下面第 10 节）
 
 ### 3. 点词查词 + 生词本
 
@@ -205,12 +206,48 @@ English Reading Companion
 - 没配 AI 接口的离线情景对话与「问外教这篇」也同样生效：会识别 `um` / `I don't know` / 说到一半的省略号 / 中文「不会、卡住、怎么讲、怎么回答」，把这一轮示范句拆成两小步带读，不推进剧情也不扣分
 - 一次只修一个最影响沟通的点，修完回到原来的话题
 
+### 10. 🔎 分步精读 + 语音联动高亮（v1.8.0）
+
+阅读页多了一个「🔎 分步精读」按钮，把一句话拆成几块，读到哪里亮到哪里——对「句子一长就找不到主干」的读者最有用。
+
+**① 一句话拆成几块，每块一个小标签**
+
+打开后一次只看一句，句子按标点、连词和介词短语切成 1–7 个词一块，每块头上标出它在干什么：
+
+| 标签 | 例子 |
+| --- | --- |
+| 🙋 谁 / 什么 | `The sun`、`my sister` |
+| 🏃 做什么 / 怎么样 | `is up.`、`sits on the red mat.` |
+| 🎯 对谁 / 什么 | `bike.`、`sun!` |
+| 🕒 什么时候 | `Yesterday`、`at seven.`、`for three years.` |
+| 📍 在哪里 | `at home.`、`on the desk.` |
+| 🛠️ 怎么做 | `with my friend,` |
+| 💡 为什么 | `Because it was raining,` |
+| 🔀 什么情况下 | `When I was young,` |
+| 🔗 连接 / 🧩 补充说明 / ❓ 疑问 | `and we saw a big dog.`、`where the station is?` |
+
+标签只是给阅读用的路标（按常见句式和词表判断，不是考试答案）；判断不了时就老实标「➕ 接着说」，不会硬编一个成分。
+
+**② 读到哪里，亮到哪里**
+
+- 点「▶ 读这一句」：整句朗读，正在读的词垫上记号笔高亮，读过的词变成主色，正在读的那一块整块亮起来；
+- 时间轴不是按字数瞎猜：内置神经音色会把**这段音频的真实时长**交给网页（`NeuralTtsEngine` → `onSpeakStart` 带毫秒数），再按音节与标点停顿把每个词排到时间轴上；用系统语音时退化为按音节估算；
+- 点某一块：只重读那一块（带原来的标点，语调自然）；点某个单词：单独听这个词的发音；
+- 「🧩 逐块读」：一块一块往下读，每块之间留 0.34 秒，跟得上再往下；
+- 「🔁 整篇连读」：一句读完自动进入下一句，一句一拍；「🐢 慢速」临时用 0.75x，不改进设置里的语速；
+- 「中文 · 开 / 关」：随时收起译文，先自己猜再看。
+
+**③ 零联网、零埋点**
+
+分块、成分标签、音节与时间轴全部是本地纯函数（`app/src/main/assets/www/stepsync.js`），没有任何网络请求，也没有新增权限。
+
+
 
 ---
 
 ## 三、安装方法
 
-1. 打开 [Releases](https://github.com/idukang/english-reading-companion/releases)，下载 `EnglishReadingCompanion-v1.7.0.apk`
+1. 打开 [Releases](https://github.com/idukang/english-reading-companion/releases)，下载 `EnglishReadingCompanion-v1.8.0.apk`
 2. 在手机上点开安装；系统提示“未知来源”时，允许浏览器或文件管理器安装应用即可
 3. 首次使用跟读或语音回答时，会申请**麦克风权限**——只用于录音和语音识别，拒绝也不影响阅读和查词
 4. 装过一次之后就不用再来这里了：App 会自己检查新版本，在设置页「关于与更新」里一键下载安装（见下文「应用内更新」）
@@ -242,7 +279,7 @@ English Reading Companion
 
 推送到 `main` 即自动编译并发布：`.github/workflows/build-apk.yml` 只有一行 `bash scripts/ci-build.sh`，
 真正的构建逻辑在 [`scripts/ci-build.sh`](scripts/ci-build.sh) 里——它会在 runner 上准备好 JDK 17、Android SDK 34、
-Gradle 8.7，检测到签名 Secrets 时编译 `assembleRelease`（否则回退 `assembleDebug`），生成 `SHA256SUMS.txt`，然后把 APK 按 `app/build.gradle.kts` 里的版本号传到对应 Release（当前 `v1.7.0`）。
+Gradle 8.7，检测到签名 Secrets 时编译 `assembleRelease`（否则回退 `assembleDebug`），生成 `SHA256SUMS.txt`，然后把 APK 按 `app/build.gradle.kts` 里的版本号传到对应 Release（当前 `v1.8.0`）。
 好处是改构建流程不用动 workflow 文件。也可以到 Actions 页面点 **Run workflow** 手动触发。
 
 ### 本地编译
@@ -294,6 +331,7 @@ app/src/main/
     ├── placement.js             # 🎯 CEFR 快速定级 6 题计分 + 小任务卡牌组
     ├── recall.js                # 🧠 主动回忆三档自评 + 错因分诊（词形/听音/义项）
     ├── repair.js                # 卡壳修复：提示词规则、卡壳识别、拆句带读
+    ├── stepsync.js              # 🔎 分步精读：句子分块、成分标签、音节估算与逐词时间轴（纯函数）
     ├── quiz.js                  # 选词填空 / 英汉配对出题纯函数
     ├── memory-book.js           # 外教记忆小本本的数据与提示词块
     ├── dict.js                  # 离线英汉词库 + 词形还原
@@ -362,6 +400,7 @@ A：代码是公开的，谁都可以核对；就算这里变了，你也可以�
 
 这个 App 的思路和部分数据来自下面这些开源项目，按各自许可使用并在此致谢：
 
+- **[wy51ai/edulab](https://github.com/wy51ai/edulab)**（Apache-2.0）：v1.8.0 的「🔎 分步精读」在**交互设计**上参考了它的 `edu-math-book`（一步一步推进的图文讲解：进度点、上一步 / 下一步、一步只看一件事）与 `edu-math-video` 播放器的「字幕随音频进度高亮」做法。本项目只借鉴这两套交互骨架，句子切块、中文成分标签、音节与时间轴估算、界面与全部代码均为自行实现（`app/src/main/assets/www/stepsync.js`），没有搬运其源码或课件内容；App 仍然完全离线、零埋点、零付费依赖。
 - **[byoungd/up](https://github.com/byoungd/up)**：v1.7.0 的四项训练升级（撤梯子渐进阅读、CEFR 快速定级与场景任务、生词主动回忆与错因分诊、外教卡壳修复）在**方法论**上参考了它的《CEFR 目标与英语能力自测》《词汇篇》《听力篇》《阅读篇》《口语篇》《用 AI 学英语》等章节（仓库中为 CC BY-NC 4.0 / MIT）。本项目只借鉴方法框架与练习思路，界面、题库、文案与代码均为自行实现，没有搬运原文长段内容；App 仍然完全离线、零埋点、零付费依赖。
 - **[pretzelai/openlingo](https://github.com/pretzelai/openlingo)**（MIT）：v1.6.0 的 **CEFR 分级词库**（A1–B2 的等级、词性与词频）、**选词填空 / 英文字卡**的题型思路，以及「外教记忆小本本」的产品灵感来自这个项目。本项目只取其 `words/english.json` 里的等级、词性、词频和英文例句（经 `scripts/build-cefr.js` 精简成约 80KB 的分级词库），没有引入它的 PostHog 埋点、Resend、Cloudflare Turnstile、Postgres / R2 等任何云端或付费依赖；界面、判题逻辑与代码均为本项目自行实现。
 - **[Lucian UX/UI Prompt](https://github.com/Seokwoooo/lucian-uxui-prompt)**（MIT）：语音光球、思考微光、阅读聚焦、滑动胶囊等交互风格（v1.2.2 起）。

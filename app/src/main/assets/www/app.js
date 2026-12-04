@@ -908,9 +908,11 @@
       toast("手机系统语音引擎不可用：英文仍可用内置神经音色朗读，中文解释会显示成文字");
     },
 
-    onSpeakStart: function (id) {
+    onSpeakStart: function (id, durMs) {
       const cb = TTS.pending[id];
       if (TTS.current !== id) return;
+      // 原生神经音色会把这段音频的真实时长一并带上来，用来把逐词高亮对齐到声音
+      if (cb && cb.onTiming && Number(durMs) > 0) cb.onTiming(Number(durMs));
       if (cb && cb.onStart) cb.onStart();
     },
 
@@ -2270,6 +2272,7 @@
 
     close: function () {
       TTS.stop();
+      if (typeof StepStudy !== "undefined" && StepStudy.open) StepStudy.close();
       this.playing = false;
       this.blind = false;
       this.ui(false);
@@ -2416,6 +2419,358 @@
       }
     }
   };
+
+  /* ========================= 分步精读（语音联动高亮） ========================= */
+  /** 计时用：真机上走 performance.now，测试环境也一致 */
+  function studyNow() {
+    return (window.performance && window.performance.now) ? window.performance.now() : Date.now();
+  }
+
+  const StepStudy = {
+    item: null,
+    idx: 0,
+    open: false,
+    playing: false,
+    auto: false,
+    chunked: false,
+    slow: false,
+    showZh: true,
+    plan: null,
+    planLocal: null,
+    wordEls: [],
+    chunkEls: [],
+    t0: 0,
+    raf: 0,
+    timer: 0,
+    mode: "sentence",
+    base: 0,
+    chunkAt: 0,
+
+    rate: function () {
+      return this.slow ? 0.75 : (State.settings.speed || 1);
+    },
+
+    width: function () {
+      return (this.item && this.item.sentences) ? this.item.sentences.length : 0;
+    },
+
+    plain: function (i) {
+      if (!this.item || this.item.sentences[i] == null) return "";
+      return plainSentence(this.item.sentences[i]);
+    },
+
+    start: function () {
+      if (!Reader.item) { toast("先打开一篇文章"); return; }
+      Reader.stop();
+      this.item = Reader.item;
+      this.idx = Math.min(Math.max(0, Reader.activeIdx() || 0), Math.max(0, this.width() - 1));
+      this.open = true;
+      this.auto = false;
+      this.chunked = false;
+      this.showZh = true;
+      $("stepMask").classList.remove("hidden");
+      this.render();
+    },
+
+    close: function () {
+      this.stop();
+      this.open = false;
+      this.item = null;
+      if ($("stepMask")) $("stepMask").classList.add("hidden");
+    },
+
+    /** 只停声音与动画，不关面板 */
+    stop: function () {
+      this.playing = false;
+      TTS.stop();
+      this.stopClock();
+      if (this.timer) { clearTimeout(this.timer); this.timer = 0; }
+      this.clearPaint();
+      this.syncPlayBtn();
+    },
+
+    render: function () {
+      const item = this.item;
+      if (!item) return;
+      const n = this.width();
+      if (!n) return;
+      if (this.idx < 0) this.idx = 0;
+      if (this.idx >= n) this.idx = n - 1;
+      this.stop();
+      const text = this.plain(this.idx);
+      this.plan = StepSync.plan(text, 0, this.rate());
+      this.mode = "sentence";
+      this.base = 0;
+      let html = "";
+      this.plan.chunks.forEach(function (c, ci) {
+        const info = StepSync.roleInfo(c.role);
+        let words = "";
+        c.words.forEach(function (w, wi) {
+          words += (wi ? " " : "") + '<span class="sw" data-w="' + attr(w.w) + '" data-wi="' + w.i + '">' + esc(w.w) + "</span>";
+        });
+        html += '<button type="button" class="st-chunk" data-ci="' + ci + '" aria-label="' + attr(info.label + "：" + c.text) + '">' +
+          '<span class="st-role"><i aria-hidden="true">' + info.emoji + "</i>" + esc(info.label) + "</span>" +
+          '<span class="st-en">' + words + (c.punct ? '<span class="st-p">' + esc(c.punct) + "</span>" : "") + "</span>" +
+          "</button>";
+      });
+      $("stepSentence").innerHTML = html;
+
+      let dots = "";
+      for (let i = 0; i < n; i++) {
+        dots += '<button type="button" class="st-dot' + (i === this.idx ? " on" : "") + '" data-dot="' + i +
+          '" aria-label="第 ' + (i + 1) + ' 句"></button>';
+      }
+      $("stepDots").innerHTML = dots;
+
+      $("stepMeta").textContent = item.titleZh || item.title || "";
+      $("stepCount").textContent = (this.idx + 1) + " / " + n + " 句";
+      $("stepBarFill").style.width = ((this.idx + 1) / n * 100).toFixed(1) + "%";
+      const zh = (item.zh && item.zh[this.idx]) ? item.zh[this.idx] : "";
+      $("stepZh").textContent = (this.showZh && zh) ? zh : "";
+      $("stepZh").classList.toggle("hidden", !(this.showZh && zh));
+      const note = (item.notes && item.notes[this.idx]) ? item.notes[this.idx] : "";
+      $("stepNote").textContent = note || "";
+      $("stepNote").classList.toggle("hidden", !note);
+      $("stepPrev").disabled = this.idx <= 0;
+      $("stepNext").disabled = this.idx >= n - 1;
+
+      this.wordEls = [].slice.call($("stepSentence").querySelectorAll(".sw"));
+      this.chunkEls = [].slice.call($("stepSentence").querySelectorAll(".st-chunk"));
+      this.syncPlayBtn();
+      this.syncChips();
+    },
+
+    syncPlayBtn: function () {
+      const btn = $("stepPlay");
+      if (!btn) return;
+      btn.classList.toggle("is-playing", !!this.playing);
+      btn.setAttribute("aria-pressed", this.playing ? "true" : "false");
+      const label = btn.querySelector(".st-label");
+      const text = this.playing ? "⏸ 暂停" : (this.chunked ? "🧩 逐块读" : "▶ 读这一句");
+      if (label) label.textContent = text; else btn.textContent = text;
+    },
+
+    syncChips: function () {
+      const pairs = [["stepAuto", this.auto], ["stepChunk", this.chunked], ["stepSlow", this.slow], ["stepZhToggle", this.showZh]];
+      pairs.forEach(function (p) {
+        const el = $(p[0]);
+        if (!el) return;
+        el.classList.toggle("on", !!p[1]);
+        el.setAttribute("aria-pressed", p[1] ? "true" : "false");
+      });
+      if ($("stepChunk")) $("stepChunk").textContent = this.chunked ? "🧩 逐块读 · 开" : "🧩 逐块读";
+      if ($("stepAuto")) $("stepAuto").textContent = this.auto ? "🔁 整篇连读 · 开" : "🔁 整篇连读";
+      if ($("stepSlow")) $("stepSlow").textContent = this.slow ? "🐢 慢速 · 开" : "🐢 慢速";
+      if ($("stepZhToggle")) $("stepZhToggle").textContent = this.showZh ? "中文 · 开" : "中文 · 关";
+    },
+
+    toggle: function () {
+      if (this.playing) { this.stop(); return; }
+      if (this.chunked) this.playChunk(0, true);
+      else this.playSentence();
+    },
+
+    playSentence: function () {
+      if (!this.item) return;
+      const text = this.plain(this.idx);
+      if (!text) return;
+      const self = this;
+      const rate = this.rate();
+      this.mode = "sentence";
+      this.base = 0;
+      this.plan = StepSync.plan(text, 0, rate);
+      this.playing = true;
+      this.clearPaint();
+      this.syncPlayBtn();
+      TTS.speak(text, {
+        rate: rate,
+        onStart: function () { self.startClock(); },
+        onTiming: function (ms) {
+          // 原生神经音色把这段音频的真实时长带上来：按它重排时间轴，读到哪里亮到哪里
+          if (ms > 0) self.plan = StepSync.plan(text, ms, rate);
+          self.startClock();
+        },
+        onEnd: function () { if (self.playing) self.sentenceDone(); },
+        onError: function () { if (self.playing) self.sentenceDone(); }
+      });
+    },
+
+    /** 读一句话里的某一块；thenNext = true 表示接着读下一块（逐块模式） */
+    playChunk: function (ci, thenNext) {
+      if (!this.plan || !this.plan.chunks[ci]) return;
+      const c = this.plan.chunks[ci];
+      let text = "";
+      c.words.forEach(function (w, i) { text += (i ? " " : "") + w.w; });
+      // 带上标点再读：句号让语调落下来，逗号留一个小小的停顿
+      text += c.punct || "";
+      if (!text) return;
+      const self = this;
+      const rate = this.rate();
+      this.mode = thenNext ? "chunked" : "chunk";
+      this.chunkAt = ci;
+      this.base = c.words.length ? c.words[0].i : 0;
+      this.planLocal = StepSync.plan(text, 0, rate);
+      this.playing = true;
+      this.clearPaint();
+      this.markChunk(ci);
+      this.syncPlayBtn();
+      const done = function () {
+        if (!self.playing) return;
+        self.stopClock();
+        if (thenNext && ci + 1 < self.plan.chunks.length) {
+          self.timer = setTimeout(function () {
+            self.timer = 0;
+            if (self.playing) self.playChunk(ci + 1, true);
+          }, 340);
+        } else if (thenNext) {
+          self.sentenceDone();
+        } else {
+          self.playing = false;
+          self.syncPlayBtn();
+          setTimeout(function () { if (!self.playing) self.clearPaint(); }, 900);
+        }
+      };
+      TTS.speak(text, {
+        rate: rate,
+        onStart: function () { self.startClock(); },
+        onTiming: function (ms) {
+          if (ms > 0) self.planLocal = StepSync.plan(text, ms, rate);
+          self.startClock();
+        },
+        onEnd: done,
+        onError: done
+      });
+    },
+
+    tapChunk: function (ci) {
+      this.stop();
+      this.playChunk(ci, false);
+    },
+
+    sayWord: function (w) {
+      if (!w) return;
+      this.stop();
+      TTS.speak(w, { rate: this.rate() });
+    },
+
+    startClock: function () {
+      const self = this;
+      this.t0 = studyNow();
+      this.stopClock();
+      const tick = function () {
+        if (!self.playing) return;
+        self.paint(studyNow() - self.t0);
+        self.raf = requestAnimationFrame(tick);
+      };
+      this.raf = requestAnimationFrame(tick);
+    },
+
+    stopClock: function () {
+      if (this.raf && window.cancelAnimationFrame) {
+        try { window.cancelAnimationFrame(this.raf); } catch (e) {}
+      }
+      this.raf = 0;
+    },
+
+    paint: function (ms) {
+      if (this.mode === "chunk" || this.mode === "chunked") {
+        const p = StepSync.at(this.planLocal, ms);
+        this.paintWords(p, this.base);
+        this.markChunk(this.chunkAt);
+        return;
+      }
+      const p = StepSync.at(this.plan, ms);
+      this.paintWords(p, 0);
+      this.chunkEls.forEach(function (el, ci) {
+        el.classList.toggle("on", ci === p.chunk);
+        el.classList.toggle("done", ci < p.chunk);
+      });
+    },
+
+    paintWords: function (p, base) {
+      for (let k = 0; k < this.wordEls.length; k++) {
+        const gi = k - base;
+        const el = this.wordEls[k];
+        el.classList.toggle("read", gi >= 0 && gi < p.i);
+        el.classList.toggle("on", gi >= 0 && gi === p.i);
+      }
+    },
+
+    markChunk: function (ci) {
+      this.chunkEls.forEach(function (el, i) {
+        el.classList.toggle("on", i === ci);
+        el.classList.remove("done");
+      });
+    },
+
+    clearPaint: function () {
+      this.wordEls.forEach(function (el) { el.classList.remove("on", "read"); });
+      this.chunkEls.forEach(function (el) { el.classList.remove("on", "done"); });
+    },
+
+    sentenceDone: function () {
+      this.stopClock();
+      this.playing = false;
+      this.syncPlayBtn();
+      const self = this;
+      if (this.auto && this.idx + 1 < this.width()) {
+        this.timer = setTimeout(function () {
+          self.timer = 0;
+          if (!self.open || !self.auto) return;
+          self.idx += 1;
+          self.render();
+          self.playSentence();
+        }, 640);
+        return;
+      }
+      if (this.auto) toast("这一篇读完啦，可以回到书库换一篇");
+      setTimeout(function () { if (!self.playing) self.clearPaint(); }, 900);
+    },
+
+    go: function (delta) {
+      const n = this.width();
+      const next = Math.min(Math.max(0, this.idx + delta), n - 1);
+      if (next === this.idx) return;
+      this.idx = next;
+      this.render();
+    },
+
+    goTo: function (i) {
+      const n = this.width();
+      const next = Math.min(Math.max(0, Number(i) || 0), n - 1);
+      if (next === this.idx) return;
+      this.idx = next;
+      this.render();
+    },
+
+    toggleAuto: function () {
+      this.auto = !this.auto;
+      this.syncChips();
+      toast(this.auto ? "整篇连读已打开：一句读完自动接下一句" : "整篇连读已关闭");
+    },
+
+    toggleChunked: function () {
+      this.chunked = !this.chunked;
+      if (this.playing) this.stop();
+      this.syncPlayBtn();
+      this.syncChips();
+    },
+
+    toggleSlow: function () {
+      this.slow = !this.slow;
+      if (this.playing) this.stop();
+      this.syncChips();
+    },
+
+    toggleZh: function () {
+      this.showZh = !this.showZh;
+      const zh = (this.item && this.item.zh && this.item.zh[this.idx]) ? this.item.zh[this.idx] : "";
+      $("stepZh").textContent = (this.showZh && zh) ? zh : "";
+      $("stepZh").classList.toggle("hidden", !(this.showZh && zh));
+      this.syncChips();
+    }
+  };
+  window.StepStudy = StepStudy;
 
   function resetActive() {
     Reader.idx = 0;
@@ -6138,6 +6493,30 @@
     });
     $("btnStop").addEventListener("click", function () { Reader.stop(); });
 
+    // 分步精读：拆句、逐词高亮、点哪块读哪块
+    if ($("btnStepRead")) {
+      $("btnStepRead").addEventListener("click", function () { StepStudy.start(); });
+      $("stepClose").addEventListener("click", function () { StepStudy.close(); });
+      $("stepMask").addEventListener("click", function (e) { if (e.target === $("stepMask")) StepStudy.close(); });
+      $("stepPlay").addEventListener("click", function () { StepStudy.toggle(); });
+      $("stepPrev").addEventListener("click", function () { StepStudy.go(-1); });
+      $("stepNext").addEventListener("click", function () { StepStudy.go(1); });
+      $("stepAuto").addEventListener("click", function () { StepStudy.toggleAuto(); });
+      $("stepChunk").addEventListener("click", function () { StepStudy.toggleChunked(); });
+      $("stepSlow").addEventListener("click", function () { StepStudy.toggleSlow(); });
+      $("stepZhToggle").addEventListener("click", function () { StepStudy.toggleZh(); });
+      $("stepDots").addEventListener("click", function (e) {
+        const b = e.target.closest("[data-dot]");
+        if (b) StepStudy.goTo(b.dataset.dot);
+      });
+      $("stepSentence").addEventListener("click", function (e) {
+        const word = e.target.closest(".sw");
+        if (word) { StepStudy.sayWord(word.dataset.w); return; }
+        const chunk = e.target.closest(".st-chunk");
+        if (chunk) StepStudy.tapChunk(Number(chunk.dataset.ci));
+      });
+    }
+
     // 梯子模式：开关 / 三阶切换 / 遮住英文听一遍
     if ($("btnLadder")) {
       $("btnLadder").addEventListener("click", function () {
@@ -6554,6 +6933,7 @@
 
   const App = {
     handleBack: function () {
+      if (typeof StepStudy !== "undefined" && StepStudy.open) { StepStudy.close(); return "handled"; }
       if ($("placementMask") && !$("placementMask").classList.contains("hidden")) { Placing.close(); return "handled"; }
       if (currentView === "reader") { Reader.close(); return "handled"; }
       if (currentView === "chat") { Chat.closeChat(); return "handled"; }
@@ -6566,7 +6946,7 @@
   };
   window.App = App;
   // 只读的内部句柄，供自动化测试与排查用（不暴露任何网络或写入能力）
-  App.inspect = { CEFR: typeof CEFR !== "undefined" ? CEFR : null, Quiz: Quiz, Memory: Memory, AI: AI, Sfx: Sfx };
+  App.inspect = { CEFR: typeof CEFR !== "undefined" ? CEFR : null, Quiz: Quiz, Memory: Memory, AI: AI, Sfx: Sfx, Step: StepStudy };
 
   function boot() {
     // 先把当前档案的偏好（默认年龄段 / 语速）放进去，再应用设置

@@ -134,6 +134,7 @@
           <button class="chip" id="btnLoop">单句循环</button>
           <button class="chip" id="btnNotes">讲解</button>
           <button class="chip" id="btnPatternFromReader">🧩 抽句闯关</button>
+          <button class="chip" id="btnStepRead" aria-label="分步精读">🔎 分步精读</button>
           <button class="chip ask-chip" id="btnAskTutor">🎙️ 问外教这篇</button>
         </div>
       </div>
@@ -760,6 +761,44 @@
     <button class="btn small ghost" id="btnDelRec" disabled>🗑</button>
   </div>
 
+</div>
+
+<!-- 分步精读：一句一句拆开，读到哪里亮到哪里 -->
+<div class="sheet-mask hidden" id="stepMask">
+  <div class="sheet tall step-sheet" id="stepSheet">
+    <div class="sheet-grip"></div>
+    <div class="word-head">
+      <div>
+        <h3 id="stepTitle">🔎 分步精读</h3>
+        <div class="tiny" id="stepMeta"></div>
+      </div>
+      <button class="icon-btn" id="stepClose" aria-label="关闭">×</button>
+    </div>
+
+    <div class="step-progress">
+      <div class="step-bar"><i id="stepBarFill"></i></div>
+      <div class="step-count" id="stepCount"></div>
+    </div>
+
+    <div class="step-sentence" id="stepSentence"></div>
+    <div class="step-zh" id="stepZh"></div>
+    <div class="step-note" id="stepNote"></div>
+
+    <div class="step-dots" id="stepDots"></div>
+
+    <div class="row wrap step-acts">
+      <button class="btn small" id="stepPrev">← 上一句</button>
+      <button class="btn primary grow play-btn" id="stepPlay" aria-pressed="false"><span class="st-label">▶ 读这一句</span></button>
+      <button class="btn small" id="stepNext">下一句 →</button>
+    </div>
+    <div class="row wrap step-chips">
+      <button class="chip" id="stepChunk" aria-pressed="false">🧩 逐块读</button>
+      <button class="chip" id="stepAuto" aria-pressed="false">🔁 整篇连读</button>
+      <button class="chip" id="stepSlow" aria-pressed="false">🐢 慢速</button>
+      <button class="chip" id="stepZhToggle" aria-pressed="true">中文 · 开</button>
+    </div>
+    <p class="tiny step-hint">先看每块的小标签（谁 / 做什么 / 什么时候），再听一遍；点某一块只重读那一块，点单词单独听发音。</p>
+  </div>
 </div>
 
 <!-- 单词详情 -->

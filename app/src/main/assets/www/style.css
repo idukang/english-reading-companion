@@ -2846,3 +2846,126 @@ body[data-theme="dark"] .cefr-tag.lv-b2 { background: #2c2029; color: #d9aecd; b
   color: var(--accent);
   font-weight: 600;
 }
+
+/* ===========================================================
+   🔎 分步精读（v1.8.0）
+   参考 wy51ai/edulab（Apache-2.0）的「一步一步」板书与字幕进度高亮：
+   一句拆成几块，每块一个功能小标签；播放时逐词点亮，点哪块读哪块。
+   =========================================================== */
+
+.step-sheet { display: flex; flex-direction: column; gap: 10px; }
+.step-progress { display: flex; align-items: center; gap: 10px; }
+.step-bar {
+  flex: 1;
+  height: 5px;
+  border-radius: 999px;
+  background: var(--bg-soft);
+  overflow: hidden;
+}
+.step-bar i {
+  display: block;
+  height: 100%;
+  width: 0;
+  border-radius: inherit;
+  background: var(--accent);
+  transition: width .3s var(--ux-ease, ease);
+}
+.step-count { font-size: 12px; color: var(--text-3); white-space: nowrap; }
+
+.step-sentence {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 8px 10px;
+  padding: 4px 0 2px;
+  font-family: Georgia, "Times New Roman", serif;
+  font-size: calc(var(--fs-read) + 1px);
+  line-height: 1.55;
+}
+.st-chunk {
+  position: relative;
+  display: inline-flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 3px;
+  margin: 0;
+  padding: 7px 11px 8px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--card-2);
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+  transition: background-color .18s, border-color .18s, box-shadow .18s, transform .18s;
+}
+.st-chunk:active { transform: scale(.985); }
+.st-chunk.on {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+  box-shadow: 0 0 0 2px var(--accent-soft) inset;
+}
+.st-chunk.done { opacity: .72; }
+.st-role {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-family: -apple-system, "PingFang SC", "Noto Sans SC", sans-serif;
+  font-size: 11px;
+  letter-spacing: .2px;
+  color: var(--text-3);
+  font-style: normal;
+}
+.st-chunk.on .st-role { color: var(--accent); }
+.st-role i { font-style: normal; font-size: 12px; }
+.st-en { display: inline; }
+.st-p { color: var(--text-3); }
+
+/* 逐词高亮：读过的变主色，正在读的垫一层记号笔 */
+.sw {
+  border-radius: 6px;
+  padding: 0 1px;
+  transition: color .12s linear, background-color .12s linear;
+}
+.sw.read { color: var(--accent); }
+.sw.on {
+  background: var(--mark);
+  color: var(--text);
+  box-shadow: 0 0 0 2px var(--mark);
+}
+.st-chunk.done .sw.read { color: var(--text-2); }
+
+.step-zh {
+  font-size: var(--fs-read-zh);
+  color: var(--text-2);
+  line-height: 1.65;
+  padding: 2px 2px 0;
+}
+.step-note {
+  font-size: 12.5px;
+  line-height: 1.6;
+  color: var(--text-2);
+  background: var(--card-2);
+  border-left: 3px solid var(--accent-soft);
+  border-radius: 0 10px 10px 0;
+  padding: 8px 10px;
+}
+
+.step-dots {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 2px 0 0;
+}
+.st-dot {
+  width: 9px;
+  height: 9px;
+  padding: 0;
+  border: 0;
+  border-radius: 999px;
+  background: var(--line);
+}
+.st-dot.on { background: var(--accent); transform: scale(1.25); }
+
+.step-acts { margin-top: 2px; }
+.step-chips { margin-top: 2px; }
+.step-hint { color: var(--text-3); line-height: 1.65; margin: 2px 0 0; }

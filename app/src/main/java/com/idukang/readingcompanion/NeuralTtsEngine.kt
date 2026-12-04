@@ -174,7 +174,7 @@ object NeuralTtsEngine {
     fun speak(
         text: String,
         rate: Float,
-        onStart: () -> Unit,
+        onStart: (Long) -> Unit,
         onDone: () -> Unit,
         onError: (String) -> Unit
     ) {
@@ -209,7 +209,7 @@ object NeuralTtsEngine {
             val durMs = audio.samples.size * 1000L / audio.sampleRate
             Log.i(TAG, "generated ${durMs}ms audio in ${genMs}ms (${body.take(24)}…)")
             val ok = try {
-                play(audio.samples, audio.sampleRate, onStart)
+                play(audio.samples, audio.sampleRate) { onStart(durMs) }
             } catch (t: Throwable) {
                 Log.w(TAG, "playback failed: " + (t.message ?: t.javaClass.simpleName))
                 false
