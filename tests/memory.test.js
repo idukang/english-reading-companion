@@ -168,7 +168,7 @@ test("设置页：手动添加、删除、清空记忆，数据只在本机", as
     h.clickSel(win, "#btnMemClear");
     assert.deepEqual(memoryOf(win), []);
     assert.match(doc.getElementById("memoryList").textContent, /还没有任何记忆/);
-  });
+  }, { storage: h.proStorage() });
 });
 
 test("对话页：显示外教记得的要点，并能跳到设置管理", async function () {
@@ -187,7 +187,7 @@ test("对话页：显示外教记得的要点，并能跳到设置管理", async
     h.click(win, doc.querySelector('[data-act="goto-memory"]'));
     assert.ok(doc.getElementById("view-settings").classList.contains("active"));
     assert.match(doc.getElementById("memoryList").textContent, /篮球/);
-  }, { storage: seed });
+  }, { storage: h.proStorage(seed) });
 });
 
 test("外教 System Prompt 会带上记忆要点（配置了 AI 接口时）", async function () {
@@ -219,7 +219,7 @@ test("离线开聊：问候后体贴地带出记忆", async function () {
     const stream = doc.getElementById("chatStream");
     assert.match(stream.textContent, /我记得/);
     assert.match(stream.textContent, /恐龙/);
-  }, { storage: seed });
+  }, { storage: h.proStorage(seed) });
 });
 
 test("记忆按档案隔离：换档案就是另一本，互不串", async function () {
@@ -249,5 +249,5 @@ test("记忆按档案隔离：换档案就是另一本，互不串", async funct
     h.clickSel(win, '[data-tab="settings"]');
     assert.match(doc.getElementById("memoryList").textContent, /第一个档案的记忆/);
     assert.equal(doc.getElementById("memoryList").textContent.indexOf("第二个档案的记忆"), -1);
-  });
+  }, { storage: h.proStorage() });
 });

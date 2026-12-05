@@ -1826,13 +1826,14 @@
     chat: "view-chat",
     pattern: "view-pattern",
     vocab: "view-vocab",
+    pro: "view-pro",
     settings: "view-settings"
   };
   let currentView = "library";
   let currentTab = "library";
 
   const HEADS = {
-    library: ["青鸟 · 英语陪读", "全龄段 · 零花费 · 断网可用"],
+    library: ["青鸟 · 英语陪读", "全龄段 · 核心免费 · 断网可用"],
     conv: ["对话互动", "9 个真实情景，说完就有中文点评"],
     pattern: ["闯关练习", "句型拼句 · 选词填空 · 英汉配对，全部离线"],
     vocab: ["生词本", "点过的词都收在这里"],
@@ -1853,7 +1854,7 @@
     $("main").scrollTop = 0;
     const patternPlay = view === "pattern" && ((typeof Pattern !== "undefined" && Pattern.inPlay) ||
       (typeof Quiz !== "undefined" && Quiz.inPlay()));
-    $("btnBack").classList.toggle("hidden", !(view === "reader" || view === "chat" || patternPlay));
+    $("btnBack").classList.toggle("hidden", !(view === "reader" || view === "chat" || view === "pro" || patternPlay));
     $("shadowBar").classList.toggle("hidden", view !== "reader");
     $(VIEWS.reader).style.paddingBottom = (view === "reader") ? "66px" : "";
     if (headTitle) setHead(headTitle, headSub);
@@ -1899,6 +1900,7 @@
       setHead(HEADS.settings[0], HEADS.settings[1]);
       fillSettingsForm();
       if (window.Updater) Updater.render();
+      ProUI.refreshBadge();
     }
   }
 
@@ -2095,6 +2097,11 @@
     }
     $("statRead").textContent = "已读 " + State.read.length + " 篇";
     $("statWords").textContent = "生词 " + State.vocab.length + " 个";
+    if ($("customQuota")) {
+      $("customQuota").textContent = isProUser()
+        ? "Pro：导入篇数不限 · 当前 " + State.custom.length + " 篇"
+        : "免费版最多保留 " + (proAvailable() ? Pro.LIMITS.custom : 2) + " 篇（Pro 不限）· 当前 " + State.custom.length + " 篇";
+    }
     Streak.render(false);
   }
 
@@ -2461,6 +2468,8 @@
 
     start: function () {
       if (!Reader.item) { toast("先打开一篇文章"); return; }
+      // 免费版每天 2 次分步精读（Pro 不限）
+      if (proAvailable() && !Pro.gate("step").ok) { ProUI.upsell("step"); return; }
       Reader.stop();
       this.item = Reader.item;
       this.idx = Math.min(Math.max(0, Reader.activeIdx() || 0), Math.max(0, this.width() - 1));
@@ -3353,6 +3362,7 @@
     },
 
     addManual: function (type, text) {
+      if (!isProUser()) { ProUI.upsell("memory"); return false; }
       const t = MemoryBook.text(text);
       if (!t) { toast("先写一句要记住的内容"); return false; }
       const res = this.add(type, t, "manual");
@@ -3408,7 +3418,7 @@
     },
 
     prompt: function () { return MemoryBook.promptBlock(this.items); },
-    brief: function (n) { return MemoryBook.brief(this.items, n); },
+    brief: function (n) { return isProUser() ? MemoryBook.brief(this.items, n) : ""; },
 
     render: function () {
       renderMemory();
@@ -3429,6 +3439,16 @@
   function renderMemory() {
     const list = $("memoryList");
     if (!list) return;
+    const pro = isProUser();
+    if ($("memoryLock")) $("memoryLock").classList.toggle("hidden", pro);
+    if ($("memTypeSeg")) $("memTypeSeg").classList.toggle("hidden", !pro);
+    if ($("btnMemClear")) $("btnMemClear").classList.toggle("hidden", !pro);
+    document.querySelectorAll(".mem-add-row").forEach(function (el) { el.classList.toggle("hidden", !pro); });
+    if (!pro) {
+      list.innerHTML = "";
+      if ($("memHint")) $("memHint").textContent = "免费版的记忆照常在本机记录，激活 Pro 后就能看到和整理。";
+      return;
+    }
     const items = Memory.items;
     if (!items.length) {
       list.innerHTML = '<div class="mem-empty">还没有任何记忆。<br>错题、外教的点评会自动记进来；也可以在上面手动添加。</div>';
@@ -3776,6 +3796,7 @@
       $("chatStream").innerHTML = "";
       $("chatHintLine").textContent = "目标：" + (sc.goal || "用简单的一句英文回答") + " · " + Ear.modeName() + "，中文提问也懂" +
         (Tasks.active ? " · 🎯 " + Tasks.active.text : "");
+      ProUI.refreshChatQuota();
       Live.render();
       this.partnerLine(sc.turns[0], true);
       this.memoryHello();
@@ -3807,6 +3828,7 @@
       $("chatHintLine").textContent = AI.configured()
         ? "直接说 Hi 就行；也可以说中文：「这句话什么意思」「怎么用英语说」"
         : "还没有配置接口。到「设置 → AI 自由外教」填入自己的免费接口即可；不配置也能用全部离线功能。";
+      ProUI.refreshChatQuota();
       Live.render();
 
       if (!AI.configured()) {
@@ -3858,6 +3880,7 @@
       $("chatHintLine").textContent = AI.configured()
         ? "已带着标题、正文开头和选中句开聊 · 直接问就行"
         : "离线外教：这句什么意思 / 考我单词 / 总结这篇，都能答";
+      ProUI.refreshChatQuota();
       Live.render();
 
       const greeting = "Let's talk about this article. Ask me anything about it — or say quiz me.";
@@ -4414,6 +4437,9 @@
       opts = opts || {};
       const msg = String(text || "").trim();
       if (!msg || this.busy) return;
+      // 免费版每天 5 轮外教对话（设备级，按本地日期重置；Pro 不限）
+      if (proAvailable() && !Pro.gate("chat").ok) { ProUI.upsell("chat"); return; }
+      ProUI.refreshChatQuota();
       const lang = opts.lang || (hasChinese(msg) ? "zh" : "en");
       const interrupted = this.interruptedText;
       this.interruptedText = "";
@@ -4925,6 +4951,11 @@
     if (!text) { toast("先把英文正文粘进来"); return; }
     const sentences = splitSentences(text);
     if (!sentences.length) { toast("没读到英文句子，检查一下内容"); return; }
+    // 免费版最多保留 2 篇自定义文章（Pro 不限）
+    if (proAvailable() && !Pro.isPro() && State.custom.length >= Pro.LIMITS.custom) {
+      ProUI.upsell("custom");
+      return;
+    }
 
     let zh = [];
     if (zhRaw) {
@@ -5141,6 +5172,15 @@
       return false;
     },
 
+    /** 第 2、3 关是 Pro 关卡（第 1 关免费体验） */
+    proLocked: function (id) {
+      if (!proAvailable() || Pro.isPro()) return false;
+      for (let i = 1; i < CHALLENGE_LEVELS.length; i++) {
+        if (CHALLENGE_LEVELS[i].id === id) return true;
+      }
+      return false;
+    },
+
     accuracy: function () {
       const d = this.data || this.load();
       return d.stats.attempts ? Math.round(d.stats.correct * 100 / d.stats.attempts) : 0;
@@ -5179,10 +5219,11 @@
         const total = lv.sentences.length;
         const done = Math.min(rec.done.length, total);
         const locked = self.isLocked(lv.id);
+        const proLocked = self.proLocked(lv.id);
         const complete = done >= total;
-        if (!locked && !complete && !nextId) nextId = lv.id;
-        return '<button class="pz-level' + (locked ? " is-locked" : " is-open") + '" data-pz="level" data-id="' + attr(lv.id) + '"' +
-          (locked ? ' aria-disabled="true"' : '') + '>' +
+        if (!locked && !proLocked && !complete && !nextId) nextId = lv.id;
+        return '<button class="pz-level' + ((locked || proLocked) ? " is-locked" : " is-open") + (proLocked ? " is-pro" : "") + '" data-pz="level" data-id="' + attr(lv.id) + '"' +
+          ((locked || proLocked) ? ' aria-disabled="true"' : '') + '>' +
           '<span class="pz-level-emoji" aria-hidden="true">' + lv.emoji + '</span>' +
           '<span class="pz-level-main">' +
             '<span class="pz-level-name">' + esc(lv.name) + '</span>' +
@@ -5190,11 +5231,13 @@
             '<span class="pz-level-prog"><i style="width:' + Math.round(done * 100 / total) + '%"></i></span>' +
           '</span>' +
           '<span class="pz-level-side">' +
-            (locked
-              ? '🔒<b>先完成上一关</b>'
-              : (complete
-                ? '<b class="pz-level-done">✓ 已完成</b>' + done + "/" + total
-                : '<b>' + done + "/" + total + '</b>' + (rec.idx > 0 ? "进行中" : "未开始"))) +
+            (proLocked
+              ? '👑<b>Pro 专享</b>'
+              : (locked
+                ? '🔒<b>先完成上一关</b>'
+                : (complete
+                  ? '<b class="pz-level-done">✓ 已完成</b>' + done + "/" + total
+                  : '<b>' + done + "/" + total + '</b>' + (rec.idx > 0 ? "进行中" : "未开始")))) +
           '</span>' +
         '</button>';
       });
@@ -5214,6 +5257,7 @@
     startLevel: function (id) {
       const lv = this.findLevel(id);
       if (!lv) return;
+      if (this.proLocked(id)) { ProUI.upsell("level"); return; }
       if (this.isLocked(id)) { toast("先完成上一关，再闯这一关"); return; }
       this.levelId = id;
       this.level = { id: id, name: lv.name, emoji: lv.emoji, sub: lv.sub, isArticle: false };
@@ -6293,6 +6337,14 @@
         if (data.id) Memory.remove(data.id);
         break;
       }
+      case "upsell-memory": {
+        ProUI.upsell("memory");
+        break;
+      }
+      case "open-pro": {
+        ProUI.open();
+        break;
+      }
       case "open-scenario": {
         const sc = findScenario(data.id);
         if (sc) Chat.openScenario(sc);
@@ -6446,6 +6498,7 @@
     $("btnBack").addEventListener("click", function () {
       if (currentView === "reader") Reader.close();
       else if (currentView === "chat") Chat.closeChat();
+      else if (currentView === "pro") ProUI.close();
       else if (currentView === "pattern") Pattern.toHome();
     });
 
@@ -6454,6 +6507,22 @@
       const b = e.target.closest(".tab");
       if (b) switchTab(b.dataset.tab);
     });
+
+    // 青鸟 Pro：顶栏徽章 / 设置页入口 / 升级提示 / 备份
+    if ($("btnPro")) $("btnPro").addEventListener("click", function () { ProUI.open(); });
+    if ($("btnOpenPro")) $("btnOpenPro").addEventListener("click", function () { ProUI.open(); });
+    if ($("proLater")) $("proLater").addEventListener("click", function () { ProUI.hideUpsell(); });
+    if ($("proDismiss")) $("proDismiss").addEventListener("click", function () { ProUI.hideUpsell(); });
+    if ($("proGo")) $("proGo").addEventListener("click", function () { ProUI.hideUpsell(); ProUI.open(); });
+    if ($("proMask")) {
+      $("proMask").addEventListener("click", function (e) { if (e.target === $("proMask")) ProUI.hideUpsell(); });
+    }
+    if ($("backupClose")) $("backupClose").addEventListener("click", function () { $("backupMask").classList.add("hidden"); });
+    if ($("backupClose2")) $("backupClose2").addEventListener("click", function () { $("backupMask").classList.add("hidden"); });
+    if ($("backupCopy")) $("backupCopy").addEventListener("click", function () { ProUI.copyBackup(); });
+    if ($("backupMask")) {
+      $("backupMask").addEventListener("click", function (e) { if (e.target === $("backupMask")) $("backupMask").classList.add("hidden"); });
+    }
 
     // 书库分段
     $("tierSeg").addEventListener("click", function (e) {
@@ -6929,16 +6998,354 @@
     });
   }
 
+  /* ========================= 青鸟 Pro 会员中心 ========================= */
+
+  /** pro.js 没加载时按“已解锁”处理，宁可少挡一步，也不能让阅读用不了 */
+  function proAvailable() {
+    return typeof Pro !== "undefined" && Pro && typeof Pro.isPro === "function";
+  }
+
+  function isProUser() {
+    return proAvailable() ? Pro.isPro() : true;
+  }
+
+  const ProUI = {
+    fromTab: "settings",
+
+    fmtLeft: function (n) { return n === Infinity ? "不限" : String(n); },
+
+    /** 顶栏 PRO 徽章 + 设置页卡片文案 */
+    refreshBadge: function () {
+      if (!proAvailable()) return;
+      const st = Pro.state();
+      const chip = $("btnPro");
+      if (chip) {
+        chip.classList.toggle("on", !!st.pro);
+        chip.textContent = st.pro ? "👑 PRO" : "PRO";
+        chip.setAttribute("aria-label", st.pro
+          ? "青鸟 Pro · " + (st.life ? "永久" : st.planName + " · " + st.expText + " 到期")
+          : "青鸟 Pro 会员中心");
+      }
+      const pill = $("proPill");
+      if (pill) {
+        pill.textContent = st.pro ? "PRO · " + (st.life ? "永久" : st.planName) : "免费版";
+        pill.classList.toggle("ok", !!st.pro);
+      }
+      const hint = $("proCardHint");
+      if (hint) {
+        hint.textContent = st.pro
+          ? "已激活（" + (st.life ? "永久有效" : st.planName + "·" + st.expText + " 到期") +
+            "）：外教对话、分步精读、闯关全关卡、导入文章都不限，记忆本与备份已解锁。"
+          : "用激活码解锁 Pro：外教对话不限轮数、分步精读不限次数、句型闯关全关卡、导入文章不限篇数、外教记忆本与一键备份。离线校验，不联网、不用账号。";
+      }
+    },
+
+    /** 聊天工具栏上的额度小标签（稳定显示，不被对话提示覆盖） */
+    refreshChatQuota: function () {
+      const el = $("chatQuota");
+      if (!el) return;
+      if (!proAvailable() || Pro.isPro()) {
+        el.textContent = "";
+        el.classList.add("hidden");
+        return;
+      }
+      const left = Pro.left("chat");
+      el.textContent = left > 0 ? "剩 " + left + " 轮免费对话" : "免费额度已用完";
+      el.classList.toggle("used", left <= 0);
+      el.classList.remove("hidden");
+    },
+
+    open: function () {
+      this.fromTab = currentTab || "settings";
+      this.render();
+      show("pro", "青鸟 Pro", "离线激活 · 不联网 · 不用账号");
+      this.refreshBadge();
+    },
+
+    close: function () {
+      switchTab(this.fromTab || "settings");
+    },
+
+    render: function () {
+      const body = $("proBody");
+      if (!body || !proAvailable()) return;
+      const st = Pro.state();
+      const customCount = State.custom.length;
+
+      const hero = st.pro
+        ? '<div class="pro-hero is-pro">' +
+            '<div class="pro-crown" aria-hidden="true">👑</div>' +
+            '<div class="pro-hero-main"><b>青鸟 Pro 已激活</b>' +
+              '<span>' + (st.life ? "永久有效" : esc(st.planName) + " · 有效期至 " + esc(st.expText)) + '</span>' +
+              '<span class="pro-hero-tiny">码号 ' + esc(st.id || "—") + ' · 记录只存这台手机</span></div>' +
+            '<span class="pro-tag">PRO</span></div>'
+        : '<div class="pro-hero">' +
+            '<div class="pro-crown" aria-hidden="true">🐦</div>' +
+            '<div class="pro-hero-main"><b>免费版</b>' +
+              '<span>' + (st.expired
+                ? "上次的会员已于 " + esc(st.expiredText) + " 到期，用新码可以继续解锁"
+                : "核心阅读与点读永久免费，Pro 解锁不限量与进阶功能") + '</span></div>' +
+            '<span class="pro-tag is-off">FREE</span></div>';
+
+      const chips = st.pro
+        ? '<div class="pro-usage">' +
+            '<div class="pro-use"><span>💬 外教对话</span><b>不限</b></div>' +
+            '<div class="pro-use"><span>🔎 分步精读</span><b>不限</b></div>' +
+            '<div class="pro-use"><span>✍️ 自定义文章</span><b>不限</b></div>' +
+          '</div>'
+        : '<div class="pro-usage">' +
+            '<div class="pro-use"><span>💬 外教对话</span><b>今天剩 ' + this.fmtLeft(Pro.left("chat")) + ' / ' + Pro.LIMITS.chat + ' 轮</b></div>' +
+            '<div class="pro-use"><span>🔎 分步精读</span><b>今天剩 ' + this.fmtLeft(Pro.left("step")) + ' / ' + Pro.LIMITS.step + ' 次</b></div>' +
+            '<div class="pro-use"><span>✍️ 自定义文章</span><b>' + customCount + ' / ' + Pro.LIMITS.custom + ' 篇</b></div>' +
+          '</div>';
+
+      const rows = Pro.BENEFITS.map(function (b) {
+        return '<div class="pro-row">' +
+          '<span class="pro-feat">' + esc(b.name) + '</span>' +
+          '<span class="pro-free">' + esc(b.free) + '</span>' +
+          '<span class="pro-pro' + (b.pro === "—" ? "" : " is-on") + '">' + esc(b.pro) + '</span>' +
+        '</div>';
+      }).join("");
+
+      body.innerHTML =
+        hero + chips +
+        '<div class="card">' +
+          '<div class="card-head"><h3>权益对比</h3><span class="pill">免费 / Pro</span></div>' +
+          '<div class="pro-table">' +
+            '<div class="pro-row pro-head"><span class="pro-feat">功能</span><span class="pro-free">免费版</span><span class="pro-pro">PRO</span></div>' +
+            rows +
+          '</div>' +
+        '</div>' +
+        '<div class="card" id="proActivateCard">' +
+          '<div class="card-head"><h3>🎟️ 兑换激活码</h3><span class="pill">离线验签</span></div>' +
+          '<p class="hint">' + (st.pro
+            ? "已经是 Pro 了。手里有更长期的码（比如月卡换永久）也可以再贴一次，只升不降。"
+            : "把激活码整段粘贴进来，点激活。字母大小写要一致，中间不要加空格。") + '</p>' +
+          '<input class="input pro-code" id="proCodeInput" type="text" placeholder="QNPRO1-…" autocomplete="off" spellcheck="false" autocapitalize="off">' +
+          '<div class="row wrap"><button class="btn primary" id="proActivateBtn">激活</button></div>' +
+          '<p class="tiny" id="proActivateMsg"></p>' +
+        '</div>' +
+        '<div class="card">' +
+          '<div class="card-head"><h3>💾 学习数据备份</h3><span class="pill' + (st.pro ? " ok" : "") + '">' + (st.pro ? "已解锁" : "Pro") + '</span></div>' +
+          '<p class="hint">把全部学习档案（已读、生词、记忆本、闯关进度、设置）导出成一个 JSON。换手机、重装前先存一份。</p>' +
+          '<div class="row wrap"><button class="btn small ' + (st.pro ? "primary" : "ghost") + '" id="proExportBtn">' + (st.pro ? "导出 JSON" : "🔒 Pro 专享 · 去解锁") + '</button></div>' +
+        '</div>' +
+        '<div class="card">' +
+          '<h3>怎么获得激活码</h3>' +
+          '<p>· 青鸟不上应用商店、没有应用内支付：激活码由开发者直接发放，所以没有平台抽成。</p>' +
+          '<p>· 想试用或购买：在项目仓库 <b>idukang/english-reading-companion</b> 的 Issues 里留言（写明月卡 / 年卡 / 永久），或直接联系开发者。</p>' +
+          '<p>· 码不绑定设备：换手机用同一个码重新激活就行；同一台手机重复输入不会叠加时长，只升不降。</p>' +
+          '<p>· 全程不需要账号、不需要联网，激活记录只保存在这台手机上。卸载重装后要重新输入一次。</p>' +
+        '</div>' +
+        '<div class="card">' +
+          '<h3>常见问题</h3>' +
+          '<p><b>会联网校验吗？</b>不会。验签用的是装在 App 里的公钥，全程本机完成。</p>' +
+          '<p><b>免费版会缩水吗？</b>不会。书库、点读、查词、生词本、读后问答永久免费；Pro 只加“不限量”和进阶功能。</p>' +
+          '<p><b>额度什么时候重置？</b>按手机本地时间，每天 0 点重置外教对话与分步精读的次数。</p>' +
+        '</div>';
+
+      this.wire();
+    },
+
+    wire: function () {
+      const self = this;
+      const btn = $("proActivateBtn");
+      if (btn) btn.addEventListener("click", function () { self.activate(); });
+      const input = $("proCodeInput");
+      if (input) {
+        input.addEventListener("keydown", function (e) {
+          if (e.key === "Enter") { e.preventDefault(); self.activate(); }
+        });
+      }
+      const ex = $("proExportBtn");
+      if (ex) ex.addEventListener("click", function () { self.exportBackup(); });
+    },
+
+    activate: function () {
+      if (!proAvailable()) { toast("Pro 模块没有加载，请更新到最新版本"); return; }
+      const input = $("proCodeInput");
+      const msg = $("proActivateMsg");
+      const code = input ? Pro.normalizeCode(input.value) : "";
+      if (!code) {
+        if (msg) { msg.textContent = "先把激活码粘贴进来"; msg.className = "tiny warn"; }
+        return;
+      }
+      const res = Pro.activate(code);
+      if (!res.ok) {
+        if (msg) { msg.textContent = Pro.reasonText(res.reason); msg.className = "tiny warn"; }
+        return;
+      }
+      if (input) input.value = "";
+      this.refreshBadge();
+      this.render();
+      const line = $("proActivateMsg");
+      if (res.reason === "kept") {
+        if (line) {
+          line.textContent = "这个码比当前会员短，已保留原来的 " + Pro.PLANS[res.plan].name + "（" + Pro.expText(res.exp) + "）。";
+          line.className = "tiny";
+        }
+        toast("保留原来的会员，不做降级");
+      } else {
+        if (line) {
+          line.textContent = "激活成功：" + res.planName + " · " + Pro.expText(res.exp) + "。";
+          line.className = "tiny ok";
+        }
+        toast("👑 Pro 已激活：" + res.planName);
+      }
+      if (typeof Memory !== "undefined") Memory.render();
+      renderLibrary();
+    },
+
+    /** 碰额度时弹出的轻提示：说明为什么、Pro 多了什么，再去会员中心 */
+    upsell: function (reason) {
+      if (!proAvailable()) return;
+      const map = {
+        chat: {
+          title: "今天的 5 轮外教对话用完了",
+          sub: "免费版每天 5 轮 · 明天 0 点自动重置",
+          text: "今天已经和青鸟的外教聊了 5 轮。Pro 会员可以不限轮数地聊，外教记忆本也会一直记着你的薄弱点和兴趣。",
+          list: ["外教对话不限轮数", "外教学习记忆小本本", "分步精读不限次数"]
+        },
+        step: {
+          title: "今天的 2 次分步精读用完了",
+          sub: "免费版每天 2 次 · 明天 0 点自动重置",
+          text: "分步精读会把一句话拆成成分块，逐词跟着语音点亮。Pro 会员不限次数，读到哪句都可以拆开精读。",
+          list: ["分步精读不限次数", "逐词实时高亮", "外教对话不限轮数"]
+        },
+        custom: {
+          title: "免费版最多保留 2 篇自定义文章",
+          sub: "已有的两篇不会动，只是不能再加新的",
+          text: "Pro 会员可以导入任意多篇自己的文章：新闻、绘本、课本、工作邮件都行，一样自动切句、点读、查词。",
+          list: ["导入文章不限篇数", "分步精读不限次数", "学习数据一键备份"]
+        },
+        level: {
+          title: "第 2、3 关是 Pro 关卡",
+          sub: "第 1 关免费体验，Pro 解锁全部三关",
+          text: "三关是同一套玩法逐级加难度。Pro 会员解锁全部关卡，还能从自己的文章里抽句闯关。",
+          list: ["句型闯关全部关卡", "从自定义文章抽句", "无限次练习"]
+        },
+        memory: {
+          title: "外教记忆小本本是 Pro 功能",
+          sub: "Pro 会员的外教会一直记得你",
+          text: "记忆本会记下你的薄弱点、兴趣主题和口语偏好，下次开聊时外教会主动提到，练习越来越贴着你。",
+          list: ["外教学习记忆小本本", "外教对话不限轮数", "学习数据一键备份"]
+        },
+        export: {
+          title: "导出备份是 Pro 功能",
+          sub: "换手机或重装前，把学习记录带走",
+          text: "Pro 会员可以把全部学习档案导出成一个 JSON 文件，存到微信、邮件或网盘，换手机也不丢。",
+          list: ["学习数据一键导出", "外教记忆小本本", "全部功能不限量"]
+        }
+      };
+      const m = map[reason] || map.chat;
+      if ($("proWhyTitle")) $("proWhyTitle").textContent = "👑 " + m.title;
+      if ($("proWhySub")) $("proWhySub").textContent = m.sub;
+      if ($("proWhy")) $("proWhy").textContent = m.text;
+      if ($("proWhyList")) $("proWhyList").innerHTML = m.list.map(function (t) { return "<li>" + esc(t) + "</li>"; }).join("");
+      if ($("proMask")) $("proMask").classList.remove("hidden");
+    },
+
+    hideUpsell: function () {
+      if ($("proMask")) $("proMask").classList.add("hidden");
+    },
+
+    /** 全部学习数据导出成 JSON（Pro） */
+    buildBackup: function () {
+      const out = {
+        app: "青鸟 · 英语陪读",
+        kind: "qingniao-backup",
+        version: (Bridge && Bridge.appVersionName) ? String(Bridge.appVersionName()) : "",
+        exportedAt: new Date().toISOString(),
+        keys: {}
+      };
+      try {
+        for (let i = 0; i < localStorage.length; i++) {
+          const k = localStorage.key(i);
+          if (!k || k.indexOf("erc.") !== 0) continue;
+          if (k === Pro.STORE_KEY || k === Pro.USAGE_KEY) continue;
+          const raw = localStorage.getItem(k);
+          let val = raw;
+          try { val = JSON.parse(raw); } catch (e) {}
+          out.keys[k] = val;
+        }
+      } catch (e) {}
+      return JSON.stringify(out, null, 2);
+    },
+
+    exportBackup: function () {
+      if (!proAvailable()) return;
+      if (!Pro.isPro()) { this.upsell("export"); return; }
+      const json = this.buildBackup();
+      const meta = $("backupMeta");
+      if (meta) {
+        let n = 0;
+        try { n = ((JSON.parse(localStorage.getItem("erc.profiles") || "{}").list) || []).length; } catch (e) {}
+        meta.textContent = n + " 个学习档案 · " + json.length + " 个字符";
+      }
+      const ta = $("backupText");
+      if (ta) ta.value = json;
+      const hint = $("backupHint");
+      if (hint) { hint.textContent = ""; hint.className = "tiny"; }
+      if ($("backupMask")) $("backupMask").classList.remove("hidden");
+      // 真机 WebView 允许下载时顺手存一份；下载被拦也有“复制全部”兜底
+      try {
+        if (window.URL && typeof URL.createObjectURL === "function" && document.createElement) {
+          const blob = new Blob([json], { type: "application/json" });
+          const url = URL.createObjectURL(blob);
+          const a = document.createElement("a");
+          a.href = url;
+          a.download = "qingniao-backup-" + Pro.todayStamp() + ".json";
+          document.body.appendChild(a);
+          a.click();
+          setTimeout(function () {
+            if (a.parentNode) a.parentNode.removeChild(a);
+            URL.revokeObjectURL(url);
+          }, 800);
+        }
+      } catch (e) {}
+    },
+
+    copyBackup: function () {
+      const ta = $("backupText");
+      if (!ta) return;
+      const hint = $("backupHint");
+      const done = function (ok) {
+        if (hint) {
+          hint.textContent = ok ? "已复制，去微信 / 邮件 / 网盘粘贴保存即可。" : "这台手机不允许自动复制，请长按上面的文本全选后复制。";
+          hint.className = ok ? "tiny ok" : "tiny warn";
+        }
+        toast(ok ? "已复制备份内容" : "请长按文本框手动复制");
+      };
+      try {
+        ta.focus();
+        if (ta.setSelectionRange) ta.setSelectionRange(0, ta.value.length);
+        else ta.select();
+        if (document.execCommand) {
+          const ok = document.execCommand("copy");
+          if (ok) { done(true); return; }
+        }
+      } catch (e) {}
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(ta.value).then(function () { done(true); }, function () { done(false); });
+        return;
+      }
+      done(false);
+    }
+  };
+
   /* ========================= 启动 ========================= */
 
   const App = {
     handleBack: function () {
+      if ($("proMask") && !$("proMask").classList.contains("hidden")) { ProUI.hideUpsell(); return "handled"; }
+      if ($("backupMask") && !$("backupMask").classList.contains("hidden")) { $("backupMask").classList.add("hidden"); return "handled"; }
       if (typeof StepStudy !== "undefined" && StepStudy.open) { StepStudy.close(); return "handled"; }
       if ($("placementMask") && !$("placementMask").classList.contains("hidden")) { Placing.close(); return "handled"; }
       if (currentView === "reader") { Reader.close(); return "handled"; }
       if (currentView === "chat") { Chat.closeChat(); return "handled"; }
       if (currentView === "pattern" && Quiz.inPlay()) { Quiz.toHome(); return "handled"; }
       if (currentView === "pattern" && Pattern.inPlay) { Pattern.toHome(); return "handled"; }
+      if (currentView === "pro") { ProUI.close(); return "handled"; }
       if (!$("flashWrap").classList.contains("hidden")) { Flash.close(); return "handled"; }
       if (currentView !== "library") { switchTab("library"); return "handled"; }
       return "exit";
@@ -6977,6 +7384,7 @@
     }
     Memory.load();
     Memory.render();
+    ProUI.refreshBadge();
     cefrLevel = profileLevel() || cefrLevel;
     Tasks.load();
     document.querySelectorAll("#tierSeg .seg-item").forEach(function (b) {

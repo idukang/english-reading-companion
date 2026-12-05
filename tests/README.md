@@ -16,6 +16,7 @@
 | `recall.test.js` | v1.7.0 🧠 主动回忆与错因分诊：三档自评、只看英文 / 只听读音、三类错因分类与相似度、薄弱点写进记忆本并挂到生词、想起来了清标记、选词填空错因归义项 |
 | `repair.test.js` | v1.7.0 卡壳修复：提示词规则、`um`/`I don't know`/省略号/乱拼识别、长句拆两个短句块、离线兜底、System Prompt 注入（含定级后的难度指令）、离线情景与读文答疑的拆句带读 |
 | `stepsync.test.js` | v1.8.0 🔎 分步精读与语音联动高亮：分块不丢词并限制 7 词、空句与纯符号兜底、九类成分标签、音节与语速估算、真实音频时长铺满时间轴且词尾不越界、长词分更多时间、`at()` 边界；阅读页打开面板、整句朗读、原生回报时长后逐词点亮、点块重读、点词发音、切句与圆点、中文开关、逐块读、整篇连读、关面板停声与返回键 |
+| `pro.test.js` | v1.9.0 👑 青鸟 Pro：合法 / 篡改 / 格式错 / 过期 / 计划矛盾的验签、SHA-256 固定向量、base64url 往返、粘贴容错、激活与持久化、只升不降、过期记录、清除、坏码不写入、每日额度与跨天重置、Pro 不限量；会员中心、坏码提示、有效码激活、重启仍 Pro、返回导航、对话 / 分步精读 / 自定义文章 / 闯关关卡 / 记忆本 / 备份导出 / 设备级额度、免费版核心阅读不受影响 |
 
 ## 怎么跑
 
@@ -27,7 +28,7 @@ npm test
 或者已经有 jsdom 的环境：
 
 ```bash
-NODE_PATH=/path/to/node_modules node --test tests/app.test.js tests/pattern.test.js tests/cefr.test.js tests/quiz.test.js tests/memory.test.js tests/updater.test.js tests/ladder.test.js tests/placement.test.js tests/recall.test.js tests/repair.test.js tests/stepsync.test.js
+NODE_PATH=/path/to/node_modules node --test tests/app.test.js tests/pattern.test.js tests/cefr.test.js tests/quiz.test.js tests/memory.test.js tests/updater.test.js tests/ladder.test.js tests/placement.test.js tests/recall.test.js tests/repair.test.js tests/stepsync.test.js tests/pro.test.js
 ```
 
 ## 边界

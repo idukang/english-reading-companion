@@ -2,11 +2,13 @@
 
 English Reading Companion
 
-一个**全龄段、零花费、零广告、零埋点、断网可用**的英语陪读 Android 应用。
+一个**全龄段、零广告、零埋点、断网可用**的英语陪读 Android 应用。
 
 书库、词库、情景对话全部打包在安装包里，不需要注册、不需要账号、不需要 Google 服务，也不联网就能读、能点读、能查词、能跟读、能对话。
 
-- 📦 安装包：到 [Releases](https://github.com/idukang/english-reading-companion/releases) 下载 `EnglishReadingCompanion-v1.8.0.apk`
+核心阅读永久免费；v1.9.0 起多了一个可选的 **Pro**——用离线激活码解锁“不限量”的进阶功能，不联网、不用账号、没有平台抽成。
+
+- 📦 安装包：到 [Releases](https://github.com/idukang/english-reading-companion/releases) 下载 `EnglishReadingCompanion-v1.9.0.apk`
 - 🛠 由 GitHub Actions 自动编译（Gradle + Android SDK 34），每次推送到 `main` 都会重新出包
 - 📱 适用：Android 7.0（API 24）及以上，华为 / 小米 / OPPO / vivo / 荣耀 / 三星等均可安装
 
@@ -16,8 +18,8 @@ English Reading Companion
 
 给家里人和自己用的英语陪读工具，要求很简单：
 
-1. **不花钱**：没有内购、没有会员、没有“免费试用 3 天”。
-2. **不偷数据**：没有统计 SDK、没有广告 SDK、不读取通讯录和短信。
+1. **核心功能不花钱**：书库、点读、查词、生词本、读后问答永久免费，没有广告，也没有“不升级就锁死”的设计。v1.9.0 起多了一个可选的 Pro：用离线激活码解锁“不限量”的进阶功能（外教对话轮数、分步精读次数、闯关全关卡、导入文章篇数、记忆本与备份）。没买 Pro 也不影响读书和点读。
+2. **不偷数据**：没有统计 SDK、没有广告 SDK、不读取通讯录和短信；Pro 的激活码也只在本机验签，不联网校验、不上报。
 3. **能离线**：通勤、地铁、飞机上都能用，流量为零。
 4. **面向中国学习者**：界面、讲解、点评、错误提示全是简体中文；词库是英汉的，不是英英的。
 
@@ -243,11 +245,34 @@ English Reading Companion
 
 
 
+### 11. 👑 青鸟 Pro 与离线激活码（v1.9.0）
+
+核心阅读永久免费。Pro 是给“每天都在用”的人准备的可选会员，用**离线签名激活码**解锁，不走应用商店、不走应用内支付、不需要账号，也不需要联网：
+
+| 功能 | 免费版 | Pro |
+| --- | --- | --- |
+| 分级书库 · 点读复读 · 离线词库与生词本 | ✓ 全部 | ✓ 全部 |
+| AI 外教对话（离线情景 / 自备接口） | 每天 5 轮 | 不限 |
+| 🔎 分步精读与逐词高亮 | 每天 2 次 | 不限 |
+| 🧩 句型闯关 | 第 1 关 | 第 1–3 关 |
+| ✍️ 导入自定义文章 | 最多保留 2 篇 | 不限 |
+| 📓 外教学习记忆小本本 | — | ✓ |
+| 💾 学习数据一键导出备份 | — | ✓ JSON |
+| 👑 PRO 徽章与会员中心 | — | ✓ |
+
+- **激活方式**：顶部「PRO」徽章或「设置 → 青鸟 Pro → 会员中心」，把激活码整段粘贴进去点「激活」即可，立刻生效、全程离线。
+- **激活码格式**：`QNPRO1-<套餐>-<到期日>-<码号>.<签名>`，套餐为 `1M`（月卡）/ `1Y`（年卡）/ `LIFE`（永久）；冒号前的内容原样参与 ECDSA P-256 签名，改一个字符都验不过。
+- **只有公钥进 App**：验签公钥写在 `assets/www/pro.js`，私钥只在开发者本机的 `secrets/pro-signing-key.pem`（已 gitignore，永不提交）。生成器是 `scripts/gen-pro-code.js`，支持 `--plan 1m|1y|life|all`、`--days`、`--exp`、`--id`、`--check`。
+- **额度按手机本地日期重置**：外教对话与分步精读每天 0 点自动回到满额；额度是设备级的，换学习档案不会刷新。
+- **码不绑定设备**：换手机用同一个码重新激活即可；同一台手机重复输入不会叠加时长，只升不降（月卡换永久会保留永久）。
+- **零依赖验签**：SHA-256 与 P-256 都是纯 JS 实现（`pro.js`），不依赖 `crypto.subtle`、不加载任何第三方库，旧 WebView、`file://` 页面和 jsdom 测试环境表现一致。
+- **老实说**：这是离线授权，不是防破解系统。它挡的是“把码随手转发给陌生人”这种普通复制；真想改自己的本机存储，总有人能做到，所以没有加任何联网校验或硬件绑定。
+
 ---
 
 ## 三、安装方法
 
-1. 打开 [Releases](https://github.com/idukang/english-reading-companion/releases)，下载 `EnglishReadingCompanion-v1.8.0.apk`
+1. 打开 [Releases](https://github.com/idukang/english-reading-companion/releases)，下载 `EnglishReadingCompanion-v1.9.0.apk`
 2. 在手机上点开安装；系统提示“未知来源”时，允许浏览器或文件管理器安装应用即可
 3. 首次使用跟读或语音回答时，会申请**麦克风权限**——只用于录音和语音识别，拒绝也不影响阅读和查词
 4. 装过一次之后就不用再来这里了：App 会自己检查新版本，在设置页「关于与更新」里一键下载安装（见下文「应用内更新」）
@@ -279,7 +304,7 @@ English Reading Companion
 
 推送到 `main` 即自动编译并发布：`.github/workflows/build-apk.yml` 只有一行 `bash scripts/ci-build.sh`，
 真正的构建逻辑在 [`scripts/ci-build.sh`](scripts/ci-build.sh) 里——它会在 runner 上准备好 JDK 17、Android SDK 34、
-Gradle 8.7，检测到签名 Secrets 时编译 `assembleRelease`（否则回退 `assembleDebug`），生成 `SHA256SUMS.txt`，然后把 APK 按 `app/build.gradle.kts` 里的版本号传到对应 Release（当前 `v1.8.0`）。
+Gradle 8.7，检测到签名 Secrets 时编译 `assembleRelease`（否则回退 `assembleDebug`），生成 `SHA256SUMS.txt`，然后把 APK 按 `app/build.gradle.kts` 里的版本号传到对应 Release（当前 `v1.9.0`）。
 好处是改构建流程不用动 workflow 文件。也可以到 Actions 页面点 **Run workflow** 手动触发。
 
 ### 本地编译
@@ -300,8 +325,9 @@ gradle :app:assembleDebug
 
 ```bash
 npm install    # 只装 jsdom（开发依赖，不进 APK）
-npm test       # 112 个用例：现有功能回归 + 句型闯关 + CEFR 加词 / 选词填空 / 英汉配对 / 记忆本 + 应用内更新
+npm test       # 167 个用例：现有功能回归 + 句型闯关 + CEFR 加词 / 选词填空 / 英汉配对 / 记忆本 + 应用内更新
                #            + 梯子模式 / CEFR 定级 / 小任务卡 / 主动回忆与错因分诊 / 卡壳修复
+               #            + 分步精读 / Pro 激活码验签、每日额度、功能分层与会员中心
 ```
 
 覆盖点见 [`tests/README.md`](tests/README.md)。真机上的听感、收音和触摸手感仍然只能在手机上验收。
@@ -325,6 +351,7 @@ app/src/main/
     ├── style.css                # 三套主题 + 字号体系 + 闯关 / 配对 / 记忆本界面
     ├── app.js                   # 交互逻辑（点读/查词/生词本/对话/AI/闯关/记忆本）
     ├── updater.js               # 应用内更新的界面与状态（版本比较、更新日志、进度条、自动检查开关）
+    ├── pro.js                   # 👑 青鸟 Pro：纯 JS SHA-256 / P-256 验签、激活码解析、每日额度（纯函数）
     ├── library.js               # 分级书库 9 篇 + 讲解 + 读后问答
     ├── challenge.js             # 句型闯关：三关 30 句原创句库 + 拆分/打乱/校验纯函数
     ├── ladder.js                # 🪜 梯子模式：三阶状态机（显示中文/生词高亮/复述）
@@ -340,6 +367,8 @@ app/src/main/
 ```
 
 技术栈：Android `Activity` + `WebView` + `JavascriptInterface`，界面用原生 HTML/CSS/JS。
+
+Pro 的签名工具在 `scripts/gen-pro-code.js`（只在开发者本机跑）：私钥默认读 `secrets/pro-signing-key.pem`（已 gitignore），生成月卡 / 年卡 / 永久码并自检；仓库里只有验签公钥，没有私钥。
 AndroidX 只用了一个官方组件 **androidx.core 的 FileProvider**（Apache-2.0），把下载好的安装包以 `content://` 交给系统安装器；
 唯一的第三方原生依赖是 **Sherpa-ONNX 2.0.3**（Apache-2.0，本地推理、不联网）：
 识别用 SenseVoiceSmall int8 + Silero VAD（中英混说、可打断），英文朗读用 Supertonic int8 神经音色
@@ -359,6 +388,7 @@ AndroidX 只用了一个官方组件 **androidx.core 的 FileProvider**（Apache
   - `POST_NOTIFICATIONS`：显示那条「耳机语音对话中」的通知（Android 13+）；不给也能用，只是看不到通知
   - `REQUEST_INSTALL_PACKAGES`：只在应用内更新时用来把下载好的新版本交给系统安装器；Android 8.0+ 还要你在系统设置里手动允许一次，不给就只是不能自动安装（可以去 Releases 手动下载）
 - 生词本、已读进度、设置、AI 配置、外教记忆小本本都存在本机应用私有存储里，卸载即清除
+- Pro 会员状态与每日额度也只存本机（`erc.pro.v1` / `erc.pro.usage`），激活码在本机用内置公钥验签，**不会**把激活码、设备信息或使用次数发到任何服务器
 - 句型闯关的进度、正确率和连对同样只存在本机，按学习档案分开；过关提示音在手机本地合成，不需要音频文件或网络
 - 英文朗读用的是随包分发的 Supertonic 神经音色模型（Supertone，OpenRAIL-M），推理全在本机；发送给它朗读的文字不出手机
 - 应用内所有跳转都被拦截，不能打开外部网页
@@ -391,8 +421,14 @@ A：检查更新只连 GitHub 的 `api.github.com`，国内网络偶尔会连不
 **Q：更新时提示「安装包签名不一致」？**
 A：说明下载到的安装包不是本项目签名的（网络劫持或文件损坏）。App 会自动删掉它、不安装，重新点一次「检查更新」再下载即可。
 
+**Q：Pro 怎么买？能免费试吗？**
+A：青鸟不上应用商店、没有应用内支付，激活码由开发者直接发放（项目仓库 Issues 里留言说明要月卡 / 年卡 / 永久即可）。测试期可以直接向开发者要一个体验码，把全部 Pro 功能试一遍再决定。
+
+**Q：换了手机 / 重装了，Pro 还在吗？**
+A：会员状态存在这台手机上，卸载重装或换机后要用同一个激活码重新激活一次。码不绑定设备，重新激活不花钱；激活时不需要联网。换机前建议在会员中心「导出 JSON」把学习数据也带走（Pro 功能）。
+
 **Q：会不会有一天开始收费或者加广告？**
-A：代码是公开的，谁都可以核对；就算这里变了，你也可以自己编译之前那份。
+A：核心阅读一直免费，代码也是公开的，谁都可以核对；就算以后变了，你也可以自己编译之前那份。Pro 只是可选的“不限量”支持方式，不会把已经免费的东西收回去。
 
 ---
 
@@ -406,6 +442,7 @@ A：代码是公开的，谁都可以核对；就算这里变了，你也可以�
 - **[Lucian UX/UI Prompt](https://github.com/Seokwoooo/lucian-uxui-prompt)**（MIT）：语音光球、思考微光、阅读聚焦、滑动胶囊等交互风格（v1.2.2 起）。
 - **[Sherpa-ONNX](https://github.com/k2-fsa/sherpa-onnx)**（Apache-2.0）与 **SenseVoiceSmall**、**Silero VAD**、**Supertonic** 模型：离线语音识别与英文神经音色。
 - **[AndroidX](https://developer.android.com/jetpack/androidx)**（Apache-2.0）：只用了 `androidx.core` 里的 `FileProvider`，应用内更新时把安装包安全地交给系统安装器。
+- Pro 的 ECDSA P-256 验签与 SHA-256 是按公开标准（FIPS 186-4 / FIPS 180-4）自行实现的纯 JS 代码，没有引入第三方加密库；激活码格式与生成器也是本项目原创。
 
 ## 九、许可
 

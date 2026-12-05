@@ -415,7 +415,7 @@ test("渐进关卡：完成上一关才解锁下一关", async function () {
     h.click(win, cards[1]);
     assert.equal(doc.getElementById("pzPlay").classList.contains("hidden"), false);
     assert.match(doc.getElementById("pzProgress").textContent, /第 1 \/ 10 句/);
-  }, { storage: seed });
+  }, { storage: h.proStorage(seed) });
 });
 
 test("打完整关：完成页给成绩，回到列表后下一关解锁", async function () {
@@ -437,7 +437,7 @@ test("打完整关：完成页给成绩，回到列表后下一关解锁", async
     const cards = Array.from(doc.querySelectorAll("#pzLevels .pz-level"));
     assert.equal(cards[1].classList.contains("is-locked"), false);
     assert.equal(patternData(win).levels.l1.done.length, 10);
-  });
+  }, { storage: h.proStorage() });
 });
 
 test("设置里关掉过关提示音，或用手机静音时，都不合成声音", async function () {

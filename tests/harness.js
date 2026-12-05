@@ -8,7 +8,7 @@ const path = require("path");
 const { JSDOM } = require("jsdom");
 
 const WWW = path.join(__dirname, "..", "app", "src", "main", "assets", "www");
-const SCRIPTS = ["library.js", "dict.js", "cefr.js", "persona.js", "scenarios.js", "challenge.js", "quiz.js", "ladder.js", "placement.js", "recall.js", "repair.js", "memory-book.js", "updater.js", "stepsync.js", "app.js"];
+const SCRIPTS = ["library.js", "dict.js", "cefr.js", "persona.js", "scenarios.js", "challenge.js", "quiz.js", "ladder.js", "placement.js", "recall.js", "repair.js", "memory-book.js", "updater.js", "stepsync.js", "pro.js", "app.js"];
 
 function read(file) {
   return fs.readFileSync(path.join(WWW, file), "utf8");
@@ -198,6 +198,21 @@ function patternData(win, profileId) {
   return raw ? JSON.parse(raw) : null;
 }
 
+/** 预置会员状态（设备级）：测试里跳过激活码，只验证 Pro 功能的界面与额度 */
+function proStorage(extra) {
+  const base = {
+    "erc.pro.v1": {
+      code: "QNPRO1-LIFE-00000000-TEST01.test-signature-not-checked-on-load",
+      plan: "LIFE",
+      exp: "00000000",
+      id: "TEST01",
+      activatedAt: 1
+    }
+  };
+  Object.keys(extra || {}).forEach(function (k) { base[k] = extra[k]; });
+  return base;
+}
+
 module.exports = {
   WWW,
   boot,
@@ -205,5 +220,6 @@ module.exports = {
   clickSel,
   type,
   sleep,
-  patternData
+  patternData,
+  proStorage
 };

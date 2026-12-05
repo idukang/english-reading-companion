@@ -15,9 +15,10 @@
     <button class="icon-btn hidden" id="btnBack" aria-label="返回">‹</button>
     <div class="titles">
       <h1 id="pageTitle">青鸟 · 英语陪读</h1>
-      <p id="pageSub">全龄段 · 零花费 · 断网可用</p>
+      <p id="pageSub">全龄段 · 核心免费 · 断网可用</p>
     </div>
     <div class="top-actions">
+      <button class="chip pro-chip" id="btnPro" aria-label="青鸟 Pro 会员中心">PRO</button>
       <button class="chip" id="btnZh" aria-label="中文对照">中</button>
       <button class="chip" id="btnFont" aria-label="字号">A</button>
       <button class="chip" id="btnTheme" aria-label="主题">☀</button>
@@ -89,6 +90,7 @@
       <div class="block-pad">
         <button class="btn ghost block" id="btnCustomOpen">✍️ 导入我自己的文章</button>
         <p class="tiny center">把任意英文文章粘进来，自动切句，逐句点读。</p>
+        <p class="tiny center" id="customQuota"></p>
       </div>
     </section>
 
@@ -238,6 +240,7 @@
       </div>
       <div class="chat-stream" id="chatStream" aria-live="polite"></div>
       <div class="chat-dock">
+        <span class="pro-quota" id="chatQuota"></span>
         <div class="chat-tools" id="chatTools">
           <button class="dock-btn" id="btnEarChat">🎧 耳机连麦</button>
           <button class="dock-btn" id="btnRestart">🔄 重来</button>
@@ -512,8 +515,24 @@
       </div>
     </section>
 
+    <!-- ================= 青鸟 Pro 会员中心 ================= -->
+    <section class="view" id="view-pro">
+      <div id="proBody"></div>
+    </section>
+
     <!-- ================= 设置 ================= -->
     <section class="view" id="view-settings">
+      <div class="card" id="proCard">
+        <div class="card-head">
+          <h3>👑 青鸟 Pro</h3>
+          <span class="pill" id="proPill">免费版</span>
+        </div>
+        <p class="hint" id="proCardHint">用激活码解锁 Pro：外教对话不限轮数、分步精读不限次数、句型闯关全关卡、导入文章不限篇数、外教记忆本与一键备份。离线校验，不联网、不用账号。</p>
+        <div class="row wrap">
+          <button class="btn primary small" id="btnOpenPro">会员中心 · 兑换激活码</button>
+        </div>
+      </div>
+
       <div class="card" id="profileCard">
         <div class="card-head">
           <h3>👨‍👩‍👧 学习档案</h3>
@@ -639,6 +658,12 @@
           <span class="pill ok">本机 · 按档案</span>
         </div>
         <p class="hint">外教会把这些记在心里：薄弱点、兴趣主题和口语偏好。配了 AI 接口时，这些要点会写进外教的提示词；离线对话开聊时也会体贴地提到。换档案就换成另一本。</p>
+        <div class="pro-lock hidden" id="memoryLock">
+          <div class="pro-lock-ico" aria-hidden="true">👑</div>
+          <b>外教记忆小本本是 Pro 功能</b>
+          <span>Pro 会员的外教会记下你的薄弱点、兴趣主题和口语偏好，下次开聊主动提到。免费版的记忆照常记录，解锁后就能看到。</span>
+          <button class="btn primary small" data-act="upsell-memory">了解 Pro</button>
+        </div>
         <div class="mem-list" id="memoryList"></div>
         <div class="seg small" id="memTypeSeg">
           <button data-mt="weak" class="active">🎯 薄弱点</button>
@@ -739,6 +764,7 @@
         <p>· 「耳机后台连麦」会在前台放一条通知（这是系统要求，否则熄屏后麦克风会被收回）；点通知上的「结束对话」即可停止。</p>
         <p>· 只有两种情况会联网：你主动点“联网查词”，或你自己配置了 AI 接口并主动发消息。你填的接口地址和密钥只保存在本机，只发送到你填写的那个地址。</p>
         <p>· 生词本、已读进度、学习设置都保存在本机，卸载即清除。</p>
+        <p>· Pro 的激活码只在本机用内置公钥验签，会员状态与每日额度也只写本机；不会把激活码、设备信息或使用次数发到任何服务器。</p>
         <p>· 更新只从本项目的 GitHub Releases 下载，安装前会核对 SHA-256 和签名证书；不装更新也照样能用。</p>
       </div>
     </section>
@@ -928,6 +954,48 @@
   </div>
 </div>
 
+<!-- Pro 升级提示（碰到免费额度时出现，不挡正在做的事） -->
+<div class="sheet-mask hidden" id="proMask">
+  <div class="sheet pro-upsell" id="proSheet">
+    <div class="sheet-grip"></div>
+    <div class="word-head">
+      <div>
+        <h3 id="proWhyTitle">👑 这是 Pro 功能</h3>
+        <div class="tiny" id="proWhySub">免费版每天都有额度，Pro 不限次数</div>
+      </div>
+      <button class="icon-btn" id="proLater" aria-label="关闭">×</button>
+    </div>
+    <p class="hint" id="proWhy"></p>
+    <ul class="pro-mini" id="proWhyList"></ul>
+    <div class="row">
+      <button class="btn ghost" id="proDismiss">以后再说</button>
+      <button class="btn primary grow" id="proGo">看看 Pro 权益</button>
+    </div>
+    <p class="tiny center">已经买过？到会员中心粘贴激活码就能解锁，全程离线。</p>
+  </div>
+</div>
+
+<!-- 学习数据导出（Pro） -->
+<div class="sheet-mask hidden" id="backupMask">
+  <div class="sheet tall" id="backupSheet">
+    <div class="sheet-grip"></div>
+    <div class="word-head">
+      <div>
+        <h3>💾 导出学习数据</h3>
+        <div class="tiny" id="backupMeta"></div>
+      </div>
+      <button class="icon-btn" id="backupClose" aria-label="关闭">×</button>
+    </div>
+    <p class="hint">下面是这台手机上全部学习档案的 JSON。复制后发到自己的微信 / 邮件 / 网盘都能存；以后换手机可以从这份备份恢复（当前版本只导出，不自动导入）。</p>
+    <textarea class="textarea" id="backupText" rows="9" readonly></textarea>
+    <div class="row">
+      <button class="btn ghost" id="backupClose2">关闭</button>
+      <button class="btn primary grow" id="backupCopy">复制全部</button>
+    </div>
+    <p class="tiny" id="backupHint"></p>
+  </div>
+</div>
+
 <script src="library.js"></script>
 <script src="dict.js"></script>
 <script src="cefr.js"></script>
@@ -941,6 +1009,8 @@
 <script src="repair.js"></script>
 <script src="memory-book.js"></script>
 <script src="updater.js"></script>
+<script src="stepsync.js"></script>
+<script src="pro.js"></script>
 <script src="app.js"></script>
 </body>
 </html>
